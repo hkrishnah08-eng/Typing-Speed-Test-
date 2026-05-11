@@ -1,0 +1,2284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>⌨️ Typing Speed Test</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@700;900&family=Rajdhani:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:      #0b0c10;
+    --card:    #13151c;
+    --border:  #1e2230;
+    --acc:     #00e5ff;
+    --acc2:    #ff2d78;
+    --grn:     #3dff93;
+    --red:     #ff4d6d;
+    --amb:     #ffc300;
+    --dim:     #4a5068;
+    --txt:     #d4d8ef;
+    --mono:    'Share Tech Mono', monospace;
+    --display: 'Orbitron', sans-serif;
+    --body:    'Rajdhani', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--txt);
+    font-family: var(--body);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Scanline overlay ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.07) 2px,
+      rgba(0,0,0,0.07) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* ── Grid bg ── */
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrap {
+    position: relative;
+    z-index: 1;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 20px 16px 60px;
+  }
+
+  /* ── Header ── */
+  header {
+    text-align: center;
+    padding: 28px 0 18px;
+  }
+
+  .logo {
+    font-family: var(--display);
+    font-size: clamp(1.6rem, 5vw, 2.6rem);
+    font-weight: 900;
+    letter-spacing: 4px;
+    background: linear-gradient(135deg, var(--acc) 0%, var(--acc2) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    text-shadow: none;
+    filter: drop-shadow(0 0 20px rgba(0,229,255,0.4));
+  }
+
+  .logo-sub {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--dim);
+    letter-spacing: 6px;
+    margin-top: 4px;
+  }
+
+  /* ── Level selector ── */
+  .level-bar {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 18px 0 10px;
+  }
+
+  .level-btn {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    letter-spacing: 2px;
+    padding: 7px 20px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--dim);
+    cursor: pointer;
+    border-radius: 3px;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+  .level-btn:hover { border-color: var(--acc); color: var(--acc); }
+  .level-btn.active {
+    background: var(--acc);
+    color: var(--bg);
+    border-color: var(--acc);
+    box-shadow: 0 0 16px rgba(0,229,255,0.4);
+    font-weight: 700;
+  }
+  .level-btn[data-level="Easy"].active    { background:#3dff93; border-color:#3dff93; color:#000; box-shadow:0 0 16px rgba(61,255,147,0.4); }
+  .level-btn[data-level="Hard"].active    { background:#ff4d6d; border-color:#ff4d6d; color:#fff; box-shadow:0 0 16px rgba(255,77,109,0.4); }
+  .level-btn[data-level="Paragraph"].active { background:#c084fc; border-color:#c084fc; color:#000; box-shadow:0 0 16px rgba(192,132,252,0.4); }
+
+  /* ── Stats bar ── */
+  .stats-bar {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+    margin: 12px 0;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px;
+  }
+
+  .stat-cell {
+    text-align: center;
+  }
+
+  .stat-label {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    letter-spacing: 2px;
+    color: var(--dim);
+    text-transform: uppercase;
+  }
+
+  .stat-value {
+    font-family: var(--display);
+    font-size: clamp(1rem, 3vw, 1.4rem);
+    font-weight: 700;
+    line-height: 1.2;
+    margin-top: 2px;
+  }
+
+  .stat-value.wpm   { color: var(--acc); }
+  .stat-value.acc   { color: var(--grn); }
+  .stat-value.timer { color: var(--amb); }
+  .stat-value.werr  { color: var(--red); }
+  .stat-value.cerr  { color: #fb923c; }
+  .stat-value.grade { color: var(--amb); }
+
+  /* ── Prompt area ── */
+  .prompt-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 18px 20px;
+    margin: 12px 0;
+    position: relative;
+  }
+
+  .prompt-label {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    letter-spacing: 3px;
+    color: var(--dim);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  #prompt-display {
+    font-family: var(--mono);
+    font-size: clamp(1rem, 2.4vw, 1.25rem);
+    line-height: 2;
+    word-break: break-word;
+    min-height: 60px;
+    letter-spacing: 0.5px;
+  }
+
+  .word-unit { display: inline; }
+  .ch { display: inline; position: relative; }
+  .ch.done    { color: var(--grn); }
+  .ch.wrong   { color: var(--red); text-decoration: underline; text-decoration-color: var(--red); }
+  .ch.current { color: #fff; }
+  .ch.pending { color: var(--dim); }
+  .ch.extra   { color: var(--red); }
+  .word-done  { color: var(--grn); }
+  .word-err   { color: var(--red); }
+  .word-pending { color: var(--dim); }
+
+  .cursor-blink {
+    display: inline-block;
+    width: 2px;
+    height: 1.2em;
+    background: var(--acc);
+    animation: blink 0.8s step-end infinite;
+    vertical-align: text-bottom;
+    margin-left: 1px;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* ── Progress ── */
+  .progress-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 8px 0;
+  }
+
+  .progress-label {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: var(--dim);
+    white-space: nowrap;
+  }
+
+  .progress-track {
+    flex: 1;
+    height: 6px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--acc), var(--acc2));
+    border-radius: 3px;
+    width: 0%;
+    transition: width 0.3s ease;
+    box-shadow: 0 0 8px rgba(0,229,255,0.5);
+  }
+
+  .progress-frac {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: var(--grn);
+    min-width: 80px;
+    text-align: right;
+  }
+
+  /* ── Current word display ── */
+  .current-word-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 4px 0;
+    min-height: 28px;
+  }
+
+  .current-word-label {
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    letter-spacing: 2px;
+    color: var(--dim);
+    text-transform: uppercase;
+  }
+
+  #current-word-display {
+    font-family: var(--mono);
+    font-size: 1rem;
+    color: var(--txt);
+    letter-spacing: 2px;
+  }
+
+  /* ── Input ── */
+  .input-wrapper {
+    position: relative;
+    margin: 10px 0;
+  }
+
+  #typing-input {
+    width: 100%;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--txt);
+    font-family: var(--mono);
+    font-size: 1.1rem;
+    padding: 14px 18px;
+    outline: none;
+    caret-color: var(--acc);
+    transition: border-color 0.2s, box-shadow 0.2s;
+    letter-spacing: 1px;
+  }
+
+  #typing-input:focus {
+    border-color: var(--acc);
+    box-shadow: 0 0 0 3px rgba(0,229,255,0.12), 0 0 20px rgba(0,229,255,0.06);
+  }
+
+  .error-msg {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--red);
+    min-height: 20px;
+    padding: 2px 0;
+    letter-spacing: 0.5px;
+  }
+
+  /* ── Buttons ── */
+  .btn-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: 14px 0;
+    align-items: center;
+  }
+
+  .btn {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    letter-spacing: 2px;
+    padding: 10px 22px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.2s;
+  }
+
+  .btn-primary {
+    background: var(--acc);
+    color: var(--bg);
+    font-weight: 700;
+    box-shadow: 0 0 18px rgba(0,229,255,0.35);
+  }
+  .btn-primary:hover { box-shadow: 0 0 28px rgba(0,229,255,0.6); transform: translateY(-1px); }
+
+  .btn-danger {
+    background: transparent;
+    color: var(--red);
+    border: 1px solid var(--red);
+  }
+  .btn-danger:hover { background: rgba(255,77,109,0.1); }
+  .btn-danger:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--dim);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover { border-color: var(--dim); color: var(--txt); }
+
+  /* ── Results panel ── */
+  #result-panel {
+    display: none;
+    background: var(--card);
+    border: 1px solid var(--acc);
+    border-radius: 8px;
+    padding: 20px 24px;
+    margin: 16px 0;
+    box-shadow: 0 0 30px rgba(0,229,255,0.1);
+    animation: fadeSlide 0.4s ease;
+  }
+
+  @keyframes fadeSlide {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .result-summary {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    color: var(--acc);
+    letter-spacing: 1px;
+    margin-bottom: 16px;
+  }
+
+  .grade-display {
+    text-align: center;
+    padding: 12px 0;
+  }
+
+  .grade-letter {
+    font-family: var(--display);
+    font-size: 3.5rem;
+    font-weight: 900;
+    line-height: 1;
+  }
+
+  .grade-marks {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--dim);
+    margin-top: 4px;
+  }
+
+  .grade-msg {
+    font-family: var(--body);
+    font-size: 1rem;
+    color: var(--txt);
+    margin-top: 6px;
+    font-weight: 600;
+  }
+
+  /* ── Breakdown table ── */
+  .breakdown-section {
+    margin-top: 16px;
+  }
+
+  .section-title {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 4px;
+    color: var(--dim);
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+    margin-bottom: 10px;
+  }
+
+  .breakdown-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+  }
+
+  .breakdown-table th {
+    text-align: left;
+    color: var(--acc);
+    padding: 4px 8px;
+    border-bottom: 1px solid var(--border);
+    font-weight: normal;
+    letter-spacing: 1px;
+  }
+
+  .breakdown-table td {
+    padding: 4px 8px;
+    border-bottom: 1px solid rgba(30,34,48,0.5);
+    vertical-align: top;
+  }
+
+  .breakdown-table tr:last-child td { border-bottom: none; }
+  .td-ok   { color: var(--grn); }
+  .td-err  { color: var(--red); }
+  .td-dim  { color: var(--dim); }
+  .td-cerr { color: #fb923c; }
+
+  /* ── Mistake review ── */
+  .mistake-section {
+    background: rgba(26, 10, 10, 0.7);
+    border: 1px solid rgba(255,77,109,0.3);
+    border-radius: 6px;
+    padding: 14px 18px;
+    margin-top: 14px;
+    font-family: var(--mono);
+    font-size: 0.73rem;
+    max-height: 200px;
+    overflow-y: auto;
+  }
+
+  .mistake-section .section-title { color: #ff9f43; border-color: rgba(255,159,67,0.3); }
+
+  /* ── Knowledge panel ── */
+  #knowledge-panel {
+    background: rgba(0, 26, 0, 0.7);
+    border: 1px solid rgba(57,255,20,0.3);
+    border-radius: 6px;
+    overflow: hidden;
+    margin: 10px 0;
+  }
+
+  .panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 16px;
+    cursor: pointer;
+  }
+
+  .panel-title {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 3px;
+    color: #39ff14;
+    text-transform: uppercase;
+  }
+
+  .toggle-btn {
+    background: none;
+    border: none;
+    color: #39ff14;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    cursor: pointer;
+    letter-spacing: 1px;
+  }
+
+  .panel-body {
+    display: none;
+    padding: 0 16px 14px;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    line-height: 1.8;
+    color: #a0ffb0;
+    max-height: 320px;
+    overflow-y: auto;
+  }
+
+  .panel-body.open { display: block; }
+  .kn-h  { color: #39ff14; font-size: 0.78rem; margin-top: 10px; letter-spacing: 2px; }
+  .kn-kv { color: #fbbf24; }
+
+  /* ── Custom lines panel ── */
+  #custom-panel {
+    background: rgba(0, 16, 26, 0.7);
+    border: 1px solid rgba(56,189,248,0.3);
+    border-radius: 6px;
+    overflow: hidden;
+    margin: 10px 0;
+  }
+
+  #custom-panel .panel-title { color: #38bdf8; }
+  #custom-panel .toggle-btn  { color: #38bdf8; }
+
+  .custom-input-row {
+    display: flex;
+    gap: 8px;
+    padding: 10px 16px 6px;
+    flex-wrap: wrap;
+  }
+
+  .custom-input-row input {
+    flex: 1;
+    min-width: 200px;
+    background: #0a2540;
+    border: 1px solid #1e3a52;
+    border-radius: 4px;
+    color: #caf0f8;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    padding: 7px 12px;
+    outline: none;
+  }
+
+  .custom-input-row input:focus { border-color: #38bdf8; }
+
+  .custom-list {
+    padding: 4px 16px 10px;
+    max-height: 150px;
+    overflow-y: auto;
+  }
+
+  .custom-list-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: #caf0f8;
+    padding: 4px 0;
+    border-bottom: 1px solid rgba(30,58,82,0.5);
+  }
+
+  .custom-list-item:last-child { border-bottom: none; }
+
+  .del-btn {
+    background: none;
+    border: none;
+    color: var(--red);
+    cursor: pointer;
+    font-size: 0.8rem;
+    padding: 0 4px;
+    opacity: 0.6;
+  }
+  .del-btn:hover { opacity: 1; }
+
+  .no-custom { color: var(--dim); font-family: var(--mono); font-size: 0.7rem; padding: 6px 0; }
+
+  /* ── Congrats modal ── */
+  #modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    backdrop-filter: blur(6px);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+  }
+  #modal-overlay.open { display: flex; }
+
+  .modal-card {
+    background: var(--card);
+    border: 1px solid var(--acc);
+    border-radius: 12px;
+    padding: 36px 44px;
+    max-width: 480px;
+    width: 90%;
+    text-align: center;
+    box-shadow: 0 0 60px rgba(0,229,255,0.2);
+    animation: popIn 0.35s cubic-bezier(0.34,1.56,0.64,1);
+    position: relative;
+  }
+
+  @keyframes popIn {
+    from { transform: scale(0.7); opacity: 0; }
+    to   { transform: scale(1);   opacity: 1; }
+  }
+
+  .modal-grade {
+    font-family: var(--display);
+    font-size: 4rem;
+    font-weight: 900;
+    margin-bottom: 8px;
+  }
+
+  .modal-wpm {
+    font-family: var(--display);
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: var(--acc);
+  }
+
+  .modal-wpm span { font-size: 0.8rem; color: var(--dim); margin-left: 4px; }
+
+  .modal-stats {
+    display: flex;
+    justify-content: center;
+    gap: 24px;
+    margin: 16px 0;
+  }
+
+  .modal-stat-item { text-align: center; }
+  .modal-stat-num { font-family: var(--display); font-size: 1.1rem; font-weight: 700; }
+  .modal-stat-lbl { font-family: var(--mono); font-size: 0.6rem; color: var(--dim); letter-spacing: 2px; text-transform: uppercase; }
+
+  .modal-msg {
+    font-family: var(--body);
+    font-size: 1rem;
+    color: var(--txt);
+    margin: 10px 0 20px;
+    font-weight: 600;
+  }
+
+  .confetti-container {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    border-radius: 12px;
+  }
+
+  .confetti-piece {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    animation: confettiFall linear forwards;
+  }
+
+  @keyframes confettiFall {
+    0%   { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(340px) rotate(720deg); opacity: 0; }
+  }
+
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--dim); }
+
+  /* ── Responsive ── */
+  @media (max-width: 600px) {
+    .stats-bar { grid-template-columns: repeat(3, 1fr); }
+    .modal-card { padding: 24px 20px; }
+  }
+
+  /* ── Footer ── */
+  .footer {
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    color: var(--dim);
+    letter-spacing: 3px;
+    padding-top: 20px;
+  }
+
+  /* ── Games button ── */
+  .btn-games {
+    background: linear-gradient(135deg, #fbbf24, #fb923c);
+    color: #000;
+    font-weight: 700;
+    box-shadow: 0 0 18px rgba(251,191,36,0.35);
+  }
+  .btn-games:hover { box-shadow: 0 0 30px rgba(251,191,36,0.6); transform: translateY(-1px); }
+
+  /* ── Game overlay full-screen ── */
+  .game-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    background: rgba(0,0,0,0.92);
+    backdrop-filter: blur(8px);
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+  }
+  .game-overlay.open { display: flex; }
+
+  /* ── Launcher modal ── */
+  #launcher-modal {
+    background: #0a0010;
+    border: 1px solid #fbbf24;
+    border-radius: 12px;
+    padding: 32px 40px;
+    max-width: 460px;
+    width: 90%;
+    text-align: center;
+    box-shadow: 0 0 60px rgba(251,191,36,0.2);
+    animation: popIn 0.3s cubic-bezier(0.34,1.56,0.64,1);
+  }
+
+  .launcher-title {
+    font-family: var(--display);
+    font-size: 1.6rem;
+    font-weight: 900;
+    color: #fbbf24;
+    letter-spacing: 3px;
+    margin-bottom: 6px;
+  }
+
+  .launcher-sub {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--dim);
+    letter-spacing: 3px;
+    margin-bottom: 20px;
+  }
+
+  .launcher-divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, #fbbf24, transparent);
+    margin: 14px 0;
+  }
+
+  .game-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: #120820;
+    border: 1px solid #2a1a50;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin: 10px 0;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: left;
+  }
+  .game-card:hover { border-color: #fbbf24; background: #1a0a30; transform: translateX(4px); }
+
+  .game-card-icon {
+    font-size: 2rem;
+    line-height: 1;
+    min-width: 40px;
+    text-align: center;
+  }
+
+  .game-card-title {
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #fbbf24;
+  }
+
+  .game-card-desc {
+    font-family: var(--body);
+    font-size: 0.75rem;
+    color: var(--dim);
+    margin-top: 2px;
+  }
+
+  .launcher-close {
+    margin-top: 18px;
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--dim);
+    background: none;
+    border: none;
+    cursor: pointer;
+    letter-spacing: 2px;
+  }
+  .launcher-close:hover { color: var(--txt); }
+
+  /* ── In-game canvas container ── */
+  .game-canvas-wrap {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+
+  .game-top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    max-width: 820px;
+    padding: 10px 16px;
+    background: rgba(0,0,0,0.6);
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+
+  .game-top-title {
+    font-family: var(--display);
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #fbbf24;
+    letter-spacing: 3px;
+  }
+
+  .game-close-btn {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--dim);
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 5px 12px;
+    cursor: pointer;
+    letter-spacing: 2px;
+  }
+  .game-close-btn:hover { color: var(--red); border-color: var(--red); }
+
+  canvas { display: block; max-width: 100%; }</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">⌨ TYPECRAFT</div>
+    <div class="logo-sub">SPEED · ACCURACY · MASTERY</div>
+  </header>
+
+  <!-- Level Buttons -->
+  <div class="level-bar" id="level-bar">
+    <button class="level-btn active" data-level="Easy">Easy</button>
+    <button class="level-btn" data-level="Medium">Medium</button>
+    <button class="level-btn" data-level="Hard">Hard</button>
+    <button class="level-btn" data-level="Paragraph">Paragraph</button>
+    <button class="level-btn" data-level="Custom">Custom</button>
+  </div>
+
+  <!-- Stats Bar -->
+  <div class="stats-bar">
+    <div class="stat-cell">
+      <div class="stat-label">WPM</div>
+      <div class="stat-value wpm" id="stat-wpm">—</div>
+    </div>
+    <div class="stat-cell">
+      <div class="stat-label">Accuracy</div>
+      <div class="stat-value acc" id="stat-acc">—</div>
+    </div>
+    <div class="stat-cell">
+      <div class="stat-label">Time</div>
+      <div class="stat-value timer" id="stat-time">0.0s</div>
+    </div>
+    <div class="stat-cell">
+      <div class="stat-label">Word Err</div>
+      <div class="stat-value werr" id="stat-werr">0</div>
+    </div>
+    <div class="stat-cell">
+      <div class="stat-label">Char Err</div>
+      <div class="stat-value cerr" id="stat-cerr">0</div>
+    </div>
+    <div class="stat-cell">
+      <div class="stat-label">Grade</div>
+      <div class="stat-value grade" id="stat-grade">—</div>
+    </div>
+  </div>
+
+  <!-- Prompt -->
+  <div class="prompt-box">
+    <div class="prompt-label">▸ Type This — Space confirms each word</div>
+    <div id="prompt-display">
+      <span class="td-dim" style="font-family:var(--mono);font-size:0.85rem;">Press NEW ROUND or choose a level to start...</span>
+    </div>
+  </div>
+
+  <!-- Progress -->
+  <div class="progress-row">
+    <span class="progress-label">PROGRESS</span>
+    <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+    <span class="progress-frac" id="progress-frac">0 / 0 words</span>
+  </div>
+
+  <!-- Current word -->
+  <div class="current-word-row">
+    <span class="current-word-label">Current Word:</span>
+    <span id="current-word-display"></span>
+  </div>
+
+  <!-- Input -->
+  <div class="input-wrapper">
+    <input type="text" id="typing-input" placeholder="Start typing here… (no backspace!)" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" disabled>
+  </div>
+  <div class="error-msg" id="error-msg"></div>
+
+  <!-- Buttons -->
+  <div class="btn-row">
+    <button class="btn btn-primary" id="btn-new">▶ New Round</button>
+    <button class="btn btn-danger" id="btn-stop" disabled>■ Stop</button>
+    <button class="btn btn-ghost" id="btn-knowledge-toggle">📚 Typing Tips</button>
+    <button class="btn btn-ghost" id="btn-custom-toggle">✏ Custom Lines</button>
+    <button class="btn btn-games" id="btn-games">🎮 Games</button>
+  </div>
+
+  <!-- Result Panel -->
+  <div id="result-panel">
+    <div class="result-summary" id="result-summary"></div>
+    <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;">
+      <div class="grade-display" style="min-width:130px;">
+        <div class="grade-letter" id="res-grade-letter"></div>
+        <div class="grade-marks" id="res-marks"></div>
+        <div class="grade-msg" id="res-msg"></div>
+      </div>
+      <div style="flex:1;min-width:200px;">
+        <div class="breakdown-section">
+          <div class="section-title">📊 Word Breakdown</div>
+          <div style="max-height:220px;overflow-y:auto;">
+            <table class="breakdown-table">
+              <thead>
+                <tr>
+                  <th>#</th><th>Target</th><th>Typed</th><th>Status</th><th>WErr</th><th>CErr</th><th>Detail</th>
+                </tr>
+              </thead>
+              <tbody id="breakdown-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mistake Review -->
+    <div class="mistake-section" id="mistake-section" style="display:none;">
+      <div class="section-title">🔍 Mistake Review — Learn from your errors</div>
+      <div id="mistake-body"></div>
+    </div>
+  </div>
+
+  <!-- Knowledge Panel -->
+  <div id="knowledge-panel" style="display:none;">
+    <div class="panel-header" id="kn-header">
+      <span class="panel-title">📚 Basic Typing Knowledge</span>
+      <button class="toggle-btn" id="kn-toggle-btn">▼ Show</button>
+    </div>
+    <div class="panel-body" id="kn-body"></div>
+  </div>
+
+  <!-- Custom Lines Panel -->
+  <div id="custom-panel" style="display:none;">
+    <div class="panel-header">
+      <span class="panel-title">✏ Custom Practice Lines</span>
+      <button class="toggle-btn" id="cl-toggle-btn">▼ Show</button>
+    </div>
+    <div class="panel-body" id="cl-body">
+      <div class="custom-input-row">
+        <input type="text" id="cl-input" placeholder="Type your custom sentence here…" />
+        <button class="btn btn-primary" style="padding:7px 14px;font-size:0.7rem;" onclick="addCustomLine()">Add</button>
+        <button class="btn btn-ghost" style="padding:7px 14px;font-size:0.7rem;" onclick="clearCustomLines()">Clear All</button>
+        <button class="btn" style="background:#38bdf8;color:#000;padding:7px 14px;font-size:0.7rem;" onclick="useCustom()">▶ Use Custom</button>
+      </div>
+      <div class="custom-list" id="custom-list">
+        <div class="no-custom">No custom lines yet. Add some above!</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">TYPECRAFT v2 · FLASK EDITION · NO BACKSPACE · TYPE CAREFULLY</div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     GAME LAUNCHER MODAL
+══════════════════════════════════════════════ -->
+<div class="game-overlay" id="launcher-overlay">
+  <div id="launcher-modal">
+    <div class="launcher-title">🎮 TYPING GAMES</div>
+    <div class="launcher-sub">CHOOSE YOUR CHALLENGE</div>
+    <div class="launcher-divider"></div>
+
+    <div class="game-card" onclick="launchGame('train')">
+      <div class="game-card-icon">🚂</div>
+      <div>
+        <div class="game-card-title">TRAIN GAME</div>
+        <div class="game-card-desc">Type words to fuel the train. Run out of fuel = game over!</div>
+      </div>
+    </div>
+
+    <div class="game-card" onclick="launchGame('police')">
+      <div class="game-card-icon">🚔</div>
+      <div>
+        <div class="game-card-title">POLICE vs ENEMY</div>
+        <div class="game-card-desc">Correct typing = Police advances. Wrong key = Enemy wins!</div>
+      </div>
+    </div>
+
+    <div class="game-card" onclick="launchGame('kids')">
+      <div class="game-card-icon">🔤</div>
+      <div>
+        <div class="game-card-title">KIDS TYPING</div>
+        <div class="game-card-desc">Colorful letter-by-letter game. Press the glowing key!</div>
+      </div>
+    </div>
+
+    <button class="launcher-close" onclick="closeLauncher()">✕ CLOSE</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     GAME 1: TRAIN GAME
+══════════════════════════════════════════════ -->
+<div class="game-overlay" id="game-train-overlay">
+  <div class="game-canvas-wrap">
+    <div class="game-top-bar">
+      <span class="game-top-title">🚂 TRAIN GAME</span>
+      <button class="game-close-btn" onclick="closeGame('train')">✕ EXIT GAME</button>
+    </div>
+    <canvas id="train-canvas" width="820" height="460"></canvas>
+    <div style="width:820px;max-width:100%;background:#1a0a00;padding:12px 20px;display:flex;gap:24px;align-items:center;flex-wrap:wrap;">
+      <div style="font-family:var(--mono);font-size:0.7rem;color:#6a6a2a;letter-spacing:2px;">TYPE THIS WORD:</div>
+      <div id="train-word-target" style="font-family:var(--mono);font-size:1.4rem;font-weight:700;color:#fbbf24;letter-spacing:3px;"></div>
+      <div id="train-word-typed"  style="font-family:var(--mono);font-size:1.4rem;font-weight:700;color:#4ade80;letter-spacing:3px;"></div>
+      <div style="margin-left:auto;display:flex;gap:20px;">
+        <span id="train-score-lbl" style="font-family:var(--mono);font-size:0.85rem;color:#fbbf24;">Score: 0</span>
+        <span id="train-fuel-lbl"  style="font-family:var(--mono);font-size:0.85rem;color:#4ade80;">Fuel: 100%</span>
+        <span id="train-speed-lbl" style="font-family:var(--mono);font-size:0.85rem;color:#38bdf8;">Speed: 1x</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     GAME 2: POLICE vs ENEMY
+══════════════════════════════════════════════ -->
+<div class="game-overlay" id="game-police-overlay">
+  <div class="game-canvas-wrap">
+    <div class="game-top-bar">
+      <span class="game-top-title">🚔 POLICE vs ENEMY</span>
+      <button class="game-close-btn" onclick="closeGame('police')">✕ EXIT GAME</button>
+    </div>
+    <canvas id="police-canvas" width="820" height="380"></canvas>
+    <div style="width:820px;max-width:100%;background:#002000;padding:12px 20px;display:flex;gap:24px;align-items:center;flex-wrap:wrap;">
+      <div style="font-family:var(--mono);font-size:0.65rem;color:#39ff14;letter-spacing:2px;">TYPE CORRECTLY → POLICE ADVANCES</div>
+      <div id="police-word-target" style="font-family:var(--mono);font-size:1.4rem;font-weight:700;color:#fbbf24;letter-spacing:3px;"></div>
+      <div id="police-word-typed"  style="font-family:var(--mono);font-size:1.4rem;font-weight:700;color:#4ade80;letter-spacing:3px;"></div>
+      <div style="margin-left:auto;display:flex;gap:20px;">
+        <span id="police-score-lbl"  style="font-family:var(--mono);font-size:0.85rem;color:#39ff14;">Score: 0</span>
+        <span id="police-rounds-lbl" style="font-family:var(--mono);font-size:0.85rem;color:#fbbf24;">Rounds: 0</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     GAME 3: KIDS TYPING
+══════════════════════════════════════════════ -->
+<div class="game-overlay" id="game-kids-overlay">
+  <div class="game-canvas-wrap">
+    <div class="game-top-bar">
+      <span class="game-top-title">🔤 KIDS TYPING</span>
+      <button class="game-close-btn" onclick="closeGame('kids')">✕ EXIT GAME</button>
+    </div>
+    <canvas id="kids-canvas" width="700" height="440"></canvas>
+  </div>
+</div>
+
+<!-- Congrats Modal -->
+<div id="modal-overlay">
+  <div class="modal-card">
+    <div class="confetti-container" id="confetti-container"></div>
+    <div class="modal-grade" id="modal-grade"></div>
+    <div class="modal-wpm" id="modal-wpm"></div>
+    <div class="modal-stats">
+      <div class="modal-stat-item">
+        <div class="modal-stat-num" id="modal-acc" style="color:var(--grn)"></div>
+        <div class="modal-stat-lbl">Accuracy</div>
+      </div>
+      <div class="modal-stat-item">
+        <div class="modal-stat-num" id="modal-time" style="color:var(--amb)"></div>
+        <div class="modal-stat-lbl">Time</div>
+      </div>
+      <div class="modal-stat-item">
+        <div class="modal-stat-num" id="modal-errors" style="color:var(--red)"></div>
+        <div class="modal-stat-lbl">Word Errors</div>
+      </div>
+    </div>
+    <div class="modal-msg" id="modal-msg"></div>
+    <button class="btn btn-primary" onclick="closeModal()">▶ Play Again</button>
+  </div>
+</div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+const state = {
+  sentence: "",
+  words: [],
+  wordIdx: 0,
+  typedWords: [],
+  currentInput: "",
+  wordErrors: 0,
+  charErrors: 0,
+  wordLog: [],
+  startTime: null,
+  timerRunning: false,
+  timerId: null,
+  level: "Easy",
+  customLines: [],
+  stopped: false,
+};
+
+const GRADE_COLORS = {
+  "A+": "#4ade80", "A": "#4ade80", "B": "#00e5ff",
+  "C":  "#fbbf24", "D": "#fb923c", "F": "#f87171",
+};
+
+// ── DOM refs ─────────────────────────────────────────────────────────────────
+const elInput      = document.getElementById("typing-input");
+const elPrompt     = document.getElementById("prompt-display");
+const elError      = document.getElementById("error-msg");
+const elStatWpm    = document.getElementById("stat-wpm");
+const elStatAcc    = document.getElementById("stat-acc");
+const elStatTime   = document.getElementById("stat-time");
+const elStatWerr   = document.getElementById("stat-werr");
+const elStatCerr   = document.getElementById("stat-cerr");
+const elStatGrade  = document.getElementById("stat-grade");
+const elProgFill   = document.getElementById("progress-fill");
+const elProgFrac   = document.getElementById("progress-frac");
+const elCurWord    = document.getElementById("current-word-display");
+const elBtnStop    = document.getElementById("btn-stop");
+const elResultPanel= document.getElementById("result-panel");
+const elResSummary = document.getElementById("result-summary");
+const elResGrade   = document.getElementById("res-grade-letter");
+const elResMarks   = document.getElementById("res-marks");
+const elResMsg     = document.getElementById("res-msg");
+const elBdTbody    = document.getElementById("breakdown-tbody");
+const elMistakeSec = document.getElementById("mistake-section");
+const elMistakeBody= document.getElementById("mistake-body");
+const elModal      = document.getElementById("modal-overlay");
+
+// ── Level buttons ─────────────────────────────────────────────────────────────
+document.querySelectorAll(".level-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".level-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.level = btn.dataset.level;
+    if (state.level !== "Custom") newRound();
+  });
+});
+
+// ── New Round ─────────────────────────────────────────────────────────────────
+document.getElementById("btn-new").addEventListener("click", newRound);
+
+async function newRound() {
+  stopTimer();
+  resetState();
+  elResultPanel.style.display = "none";
+  elError.textContent = "";
+  elStatWpm.textContent = "—";
+  elStatAcc.textContent = "—";
+  elStatTime.textContent = "0.0s";
+  elStatWerr.textContent = "0";
+  elStatCerr.textContent = "0";
+  elStatGrade.textContent = "—";
+  elProgFill.style.width = "0%";
+  elProgFrac.textContent = "0 / 0 words";
+  elCurWord.textContent = "";
+
+  let sentence;
+  if (state.level === "Custom") {
+    if (state.customLines.length === 0) {
+      elPrompt.innerHTML = `<span style="color:var(--red);font-family:var(--mono);">No custom lines. Add some in the Custom Lines panel!</span>`;
+      return;
+    }
+    sentence = state.customLines[Math.floor(Math.random() * state.customLines.length)];
+  } else {
+    const resp = await fetch(`/api/sentence?level=${state.level}`);
+    const data = await resp.json();
+    sentence = data.sentence;
+  }
+
+  state.sentence = sentence;
+  state.words = sentence.split(" ");
+
+  elInput.disabled = false;
+  elInput.value = "";
+  elInput.focus();
+  elBtnStop.disabled = false;
+
+  drawPrompt();
+  updateProgress();
+  updateCurrentWord();
+}
+
+// ── Input handling ────────────────────────────────────────────────────────────
+elInput.addEventListener("keydown", e => {
+  if (e.key === "Backspace" || e.key === "Delete") { e.preventDefault(); return; }
+});
+
+elInput.addEventListener("input", e => {
+  if (state.words.length === 0) return;
+  const val = elInput.value;
+
+  // Start timer on first key
+  if (!state.timerRunning && val.length > 0) {
+    state.startTime = performance.now();
+    state.timerRunning = true;
+    tickTimer();
+  }
+
+  // Space confirms word
+  if (val.endsWith(" ")) {
+    elInput.value = "";
+    confirmWord(val.trim());
+    return;
+  }
+
+  state.currentInput = val;
+
+  // Auto-confirm last word when exactly matched
+  const isLast = state.wordIdx === state.words.length - 1;
+  if (isLast && val === state.words[state.wordIdx]) {
+    elInput.value = "";
+    confirmWord(val.trim());
+    return;
+  }
+
+  drawPrompt();
+  updateCurrentWord();
+  updateStatsLive();
+});
+
+function confirmWord(typed) {
+  if (state.wordIdx >= state.words.length) return;
+  const target = state.words[state.wordIdx];
+  const isCorrect = typed === target;
+  const cerrs = getCharErrors(typed, target);
+  const nCe = cerrs.length;
+
+  if (!isCorrect) {
+    state.wordErrors++;
+    state.charErrors += nCe;
+  }
+
+  state.wordLog.push({
+    idx: state.wordIdx + 1,
+    target,
+    typed,
+    correct: isCorrect,
+    char_errors: cerrs,
+    n_char_err: nCe,
+  });
+  state.typedWords.push(typed);
+  state.wordIdx++;
+  state.currentInput = "";
+
+  elStatWerr.textContent = state.wordErrors;
+  elStatCerr.textContent = state.charErrors;
+
+  if (!isCorrect) {
+    const detail = cerrs.length > 0
+      ? `  pos ${cerrs[0].pos}: got '${cerrs[0].got}' expected '${cerrs[0].expected}'`
+      : "";
+    elError.textContent = `✗  "${typed}"  →  correct: "${target}"  (${nCe} char error${nCe!==1?'s':''})${detail}`;
+  } else {
+    elError.textContent = "";
+  }
+
+  if (state.wordIdx >= state.words.length) {
+    finish();
+    return;
+  }
+
+  drawPrompt();
+  updateCurrentWord();
+  updateProgress();
+  updateStatsLive();
+}
+
+function getCharErrors(typed, target) {
+  const errors = [];
+  const maxLen = Math.max(typed.length, target.length);
+  for (let i = 0; i < maxLen; i++) {
+    if (i >= typed.length) errors.push({ pos: i+1, got: "—", expected: target[i], kind: "missing" });
+    else if (i >= target.length) errors.push({ pos: i+1, got: typed[i], expected: "—", kind: "extra" });
+    else if (typed[i] !== target[i]) errors.push({ pos: i+1, got: typed[i], expected: target[i], kind: "wrong" });
+  }
+  return errors;
+}
+
+// ── Draw prompt ───────────────────────────────────────────────────────────────
+function drawPrompt() {
+  const words = state.words;
+  let html = "";
+
+  for (let wi = 0; wi < words.length; wi++) {
+    const word = words[wi];
+    const isLast = wi === words.length - 1;
+    const sep = isLast ? "" : " ";
+
+    if (wi < state.wordIdx) {
+      const tw = state.typedWords[wi] || "";
+      const cls = tw === word ? "word-done" : "word-err";
+      html += `<span class="${cls}">${escHtml(tw)}${sep}</span>`;
+    } else if (wi === state.wordIdx) {
+      const typed = state.currentInput;
+      let wHtml = "";
+      for (let ci = 0; ci < word.length; ci++) {
+        const ch = word[ci];
+        let cls;
+        if (ci < typed.length) {
+          cls = typed[ci] === ch ? "ch done" : "ch wrong";
+        } else if (ci === typed.length) {
+          cls = "ch current";
+        } else {
+          cls = "ch pending";
+        }
+        wHtml += `<span class="${cls}">${escHtml(ch)}</span>`;
+      }
+      // Extra chars typed beyond word length
+      if (typed.length > word.length) {
+        wHtml += `<span class="ch extra">${escHtml(typed.slice(word.length))}</span>`;
+      }
+      // Cursor
+      wHtml += `<span class="cursor-blink"></span>`;
+      html += `<span>${wHtml}${sep}</span>`;
+    } else {
+      html += `<span class="word-pending">${escHtml(word)}${sep}</span>`;
+    }
+  }
+
+  elPrompt.innerHTML = html;
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+// ── Progress & current word ───────────────────────────────────────────────────
+function updateProgress() {
+  const total = state.words.length;
+  const done  = state.wordIdx;
+  const pct   = total > 0 ? (done / total * 100) : 0;
+  elProgFill.style.width = pct + "%";
+  elProgFrac.textContent = `${done} / ${total} words`;
+}
+
+function updateCurrentWord() {
+  if (state.wordIdx >= state.words.length) { elCurWord.textContent = ""; return; }
+  const target = state.words[state.wordIdx];
+  const typed  = state.currentInput;
+  if (!typed) {
+    elCurWord.textContent = `[ ${target} ]`;
+    elCurWord.style.color = "var(--dim)";
+  } else {
+    const ok = target.startsWith(typed);
+    const pad = "_".repeat(Math.max(0, target.length - typed.length));
+    elCurWord.textContent = `[ ${typed}${pad} ]`;
+    elCurWord.style.color = ok ? "var(--grn)" : "var(--red)";
+  }
+}
+
+// ── Timer ─────────────────────────────────────────────────────────────────────
+function tickTimer() {
+  if (!state.timerRunning) return;
+  const elapsed = (performance.now() - state.startTime) / 1000;
+  elStatTime.textContent = elapsed.toFixed(1) + "s";
+  state.timerId = requestAnimationFrame(tickTimer);
+}
+
+function stopTimer() {
+  state.timerRunning = false;
+  if (state.timerId) { cancelAnimationFrame(state.timerId); state.timerId = null; }
+}
+
+// ── Live stats ────────────────────────────────────────────────────────────────
+function updateStatsLive() {
+  if (!state.startTime) return;
+  const elapsed = Math.max((performance.now() - state.startTime) / 1000, 0.1);
+  const words   = state.typedWords.length;
+  const wpm     = Math.round((words / elapsed) * 60);
+  const correct = words - state.wordErrors;
+  const acc     = words > 0 ? (correct / words * 100) : 100;
+  elStatWpm.textContent  = wpm;
+  elStatAcc.textContent  = acc.toFixed(0) + "%";
+  elStatGrade.textContent = calcGrade(wpm, acc).grade;
+}
+
+function calcGrade(wpm, accuracy) {
+  const wpmScore = Math.min(wpm / 100, 1.0) * 100;
+  const combined = accuracy * 0.60 + wpmScore * 0.40;
+  const marks    = Math.round(combined);
+  let grade;
+  if (marks >= 90) grade = "A+";
+  else if (marks >= 80) grade = "A";
+  else if (marks >= 70) grade = "B";
+  else if (marks >= 60) grade = "C";
+  else if (marks >= 50) grade = "D";
+  else grade = "F";
+  return { grade, marks };
+}
+
+// ── Stop button ───────────────────────────────────────────────────────────────
+document.getElementById("btn-stop").addEventListener("click", () => {
+  if (!state.timerRunning) return;
+  state.stopped = true;
+  finishOrStop();
+});
+
+// ── Finish ────────────────────────────────────────────────────────────────────
+async function finish() {
+  stopTimer();
+  elInput.disabled = true;
+  elBtnStop.disabled = true;
+  elProgFill.style.width = "100%";
+  elProgFrac.textContent = `${state.words.length} / ${state.words.length} words — DONE!`;
+  await showResults(false);
+}
+
+async function finishOrStop() {
+  stopTimer();
+  elInput.disabled = true;
+  elBtnStop.disabled = true;
+  await showResults(true);
+}
+
+async function showResults(stopped) {
+  const elapsed = state.startTime
+    ? Math.max((performance.now() - state.startTime) / 1000, 0.1)
+    : 0.1;
+
+  const resp = await fetch("/api/result", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ word_log: state.wordLog, elapsed }),
+  });
+  const data = await resp.json();
+
+  // Update stats
+  elStatWpm.textContent   = data.wpm;
+  elStatAcc.textContent   = data.accuracy + "%";
+  elStatTime.textContent  = data.elapsed + "s";
+  elStatWerr.textContent  = data.word_errors;
+  elStatCerr.textContent  = data.char_errors;
+  elStatGrade.textContent = data.grade;
+
+  // Summary
+  elResSummary.textContent =
+    `${stopped?"[STOPPED] ":""}[${state.level}]  ${data.wpm} WPM  |  ${data.accuracy}% Accuracy  |  ${data.elapsed}s  |  Word Err: ${data.word_errors}/${data.total_words}  |  Char Err: ${data.char_errors}`;
+
+  // Grade
+  const gc = GRADE_COLORS[data.grade] || "#fff";
+  elResGrade.textContent  = data.grade;
+  elResGrade.style.color  = gc;
+  elResMarks.textContent  = `Score: ${data.marks}/100  (60% accuracy + 40% WPM)`;
+  elResMsg.textContent    = data.message;
+
+  // Breakdown table
+  elBdTbody.innerHTML = "";
+  data.word_log.forEach(entry => {
+    const cerrsStr = entry.char_errors && entry.char_errors.length
+      ? entry.char_errors.map(c => `p${c.pos}:'${c.got}'→'${c.expected}'`).join("  ")
+      : "—";
+    const okCls = entry.correct ? "td-ok" : "td-err";
+    const row = document.createElement("tr");
+    row.innerHTML = `
+      <td class="td-dim">${entry.idx}</td>
+      <td class="${okCls}">${escHtml(entry.target)}</td>
+      <td class="${okCls}">${escHtml(entry.typed)}</td>
+      <td class="${okCls}">${entry.correct ? "✓ OK" : "✗ ERR"}</td>
+      <td class="${entry.correct?'td-ok':'td-err'}">${entry.correct?'0':'1'}</td>
+      <td class="${entry.n_char_err?'td-cerr':'td-ok'}">${entry.n_char_err}</td>
+      <td class="td-cerr" style="font-size:0.66rem;">${escHtml(cerrsStr)}</td>
+    `;
+    elBdTbody.appendChild(row);
+  });
+
+  // Mistake Review
+  const mistakeEntries = data.word_log.filter(e => !e.correct);
+  if (mistakeEntries.length > 0) {
+    let mkHtml = "";
+    const tips = {
+      wrong: "Wrong key pressed — slow down and look at the highlighted letter.",
+      missing: "Letter missing — your fingers skipped a key.",
+      extra: "Extra character — you pressed one key too many.",
+    };
+    mistakeEntries.forEach((e, i) => {
+      mkHtml += `<div style="margin-bottom:8px;">`;
+      mkHtml += `<span style="color:#ff9f43;">${i+1}. Target: <b>"${escHtml(e.target)}"</b> → You typed: <b style="color:var(--red)">"${escHtml(e.typed)}"</b></span><br>`;
+      if (e.char_errors) {
+        e.char_errors.forEach(ce => {
+          const tip = tips[ce.kind] || "Review this position.";
+          mkHtml += `<span style="color:#fbbf24;">  ↳ Pos ${ce.pos}: got '<b>${escHtml(ce.got)}</b>' expected '<b style="color:var(--grn)">${escHtml(ce.expected)}</b>' — ${tip}</span><br>`;
+        });
+      }
+      mkHtml += `</div>`;
+    });
+    elMistakeBody.innerHTML = mkHtml;
+    elMistakeSec.style.display = "block";
+  } else {
+    elMistakeSec.style.display = "none";
+    elMistakeBody.innerHTML = "";
+  }
+
+  elResultPanel.style.display = "block";
+
+  // Show congrats modal for completed rounds
+  if (!stopped) {
+    setTimeout(() => showModal(data), 350);
+  }
+}
+
+function showModal(data) {
+  const gc = GRADE_COLORS[data.grade] || "#fff";
+  document.getElementById("modal-grade").textContent = data.grade;
+  document.getElementById("modal-grade").style.color = gc;
+  document.getElementById("modal-wpm").innerHTML = `${data.wpm}<span>WPM</span>`;
+  document.getElementById("modal-acc").textContent = data.accuracy + "%";
+  document.getElementById("modal-time").textContent = data.elapsed + "s";
+  document.getElementById("modal-errors").textContent = data.word_errors;
+  document.getElementById("modal-msg").textContent = data.message;
+  spawnConfetti();
+  elModal.classList.add("open");
+}
+
+function closeModal() {
+  elModal.classList.remove("open");
+  newRound();
+}
+
+function spawnConfetti() {
+  const cont = document.getElementById("confetti-container");
+  cont.innerHTML = "";
+  const colors = ["#00e5ff","#ff2d78","#3dff93","#ffc300","#c084fc","#fb923c"];
+  for (let i = 0; i < 40; i++) {
+    const el = document.createElement("div");
+    el.className = "confetti-piece";
+    el.style.left = Math.random() * 100 + "%";
+    el.style.background = colors[Math.floor(Math.random() * colors.length)];
+    el.style.animationDuration = (Math.random() * 1.5 + 1) + "s";
+    el.style.animationDelay = Math.random() * 0.8 + "s";
+    el.style.borderRadius = Math.random() > 0.5 ? "50%" : "2px";
+    cont.appendChild(el);
+  }
+}
+
+// ── Reset state ───────────────────────────────────────────────────────────────
+function resetState() {
+  state.sentence     = "";
+  state.words        = [];
+  state.wordIdx      = 0;
+  state.typedWords   = [];
+  state.currentInput = "";
+  state.wordErrors   = 0;
+  state.charErrors   = 0;
+  state.wordLog      = [];
+  state.startTime    = null;
+  state.timerRunning = false;
+  state.stopped      = false;
+  stopTimer();
+}
+
+// ── Knowledge panel ───────────────────────────────────────────────────────────
+const knowledgeContent = `
+<div class="kn-h">⌨ HOME ROW KEYS</div>
+Left hand: <span class="kn-kv">A S D F</span>  |  Right hand: <span class="kn-kv">J K L ;</span>
+Your index fingers rest on <span class="kn-kv">F</span> (left) and <span class="kn-kv">J</span> (right) — feel the bumps!
+Thumbs rest on the <span class="kn-kv">SPACE BAR</span>.
+
+<div class="kn-h">🖐 FINGER ASSIGNMENT</div>
+Pinky:   <span class="kn-kv">Q A Z</span> (left) / <span class="kn-kv">P ; /</span> (right)
+Ring:    <span class="kn-kv">W S X</span> (left) / <span class="kn-kv">O L .</span> (right)
+Middle:  <span class="kn-kv">E D C</span> (left) / <span class="kn-kv">I K ,</span> (right)
+Index:   <span class="kn-kv">R F V T G B</span> (left) / <span class="kn-kv">Y H N U J M</span> (right)
+
+<div class="kn-h">🎯 SPEED MILESTONES</div>
+<span class="kn-kv">0–20 WPM</span>   Beginner — hunt & peck
+<span class="kn-kv">20–40 WPM</span>  Developing — some touch-typing
+<span class="kn-kv">40–60 WPM</span>  Average — solid touch-typist
+<span class="kn-kv">60–80 WPM</span>  Proficient — above average
+<span class="kn-kv">80–100 WPM</span> Advanced — professional level
+<span class="kn-kv">100+ WPM</span>   Expert — top 1% of typists
+
+<div class="kn-h">💡 TOP TIPS</div>
+1. <span class="kn-kv">Accuracy first</span>, speed will follow naturally.
+2. Keep your <span class="kn-kv">wrists flat</span> — don't rest them while typing.
+3. Look at the <span class="kn-kv">screen</span>, not the keyboard.
+4. Use all 10 fingers — never skip a finger's assigned key.
+5. Take breaks — <span class="kn-kv">RSI is real</span>, stretch your hands.
+6. Practice 15–20 minutes daily for rapid improvement.
+
+<div class="kn-h">🪑 POSTURE GUIDE</div>
+Feet flat on floor · Back straight · Elbows at 90° · Screen at eye level
+`;
+
+document.getElementById("btn-knowledge-toggle").addEventListener("click", () => {
+  const panel = document.getElementById("knowledge-panel");
+  panel.style.display = panel.style.display === "none" ? "block" : "none";
+  if (panel.style.display === "block") {
+    document.getElementById("kn-body").innerHTML = knowledgeContent;
+  }
+});
+
+document.getElementById("kn-header").addEventListener("click", () => {
+  const body = document.getElementById("kn-body");
+  const btn  = document.getElementById("kn-toggle-btn");
+  body.classList.toggle("open");
+  btn.textContent = body.classList.contains("open") ? "▲ Hide" : "▼ Show";
+});
+
+// ── Custom lines panel ────────────────────────────────────────────────────────
+document.getElementById("btn-custom-toggle").addEventListener("click", () => {
+  const panel = document.getElementById("custom-panel");
+  panel.style.display = panel.style.display === "none" ? "block" : "none";
+  if (panel.style.display === "block") {
+    document.getElementById("cl-body").classList.add("open");
+    renderCustomList();
+  }
+});
+
+function addCustomLine() {
+  const inp = document.getElementById("cl-input");
+  const val = inp.value.trim();
+  if (!val) return;
+  state.customLines.push(val);
+  inp.value = "";
+  renderCustomList();
+}
+
+function clearCustomLines() {
+  state.customLines = [];
+  renderCustomList();
+}
+
+function useCustom() {
+  document.querySelectorAll(".level-btn").forEach(b => b.classList.remove("active"));
+  document.querySelector('[data-level="Custom"]').classList.add("active");
+  state.level = "Custom";
+  newRound();
+}
+
+function deleteCustomLine(idx) {
+  state.customLines.splice(idx, 1);
+  renderCustomList();
+}
+
+function renderCustomList() {
+  const el = document.getElementById("custom-list");
+  if (state.customLines.length === 0) {
+    el.innerHTML = `<div class="no-custom">No custom lines yet. Add some above!</div>`;
+    return;
+  }
+  el.innerHTML = state.customLines.map((line, i) =>
+    `<div class="custom-list-item">
+       <span>${escHtml(line)}</span>
+       <button class="del-btn" onclick="deleteCustomLine(${i})">✕</button>
+     </div>`
+  ).join("");
+}
+
+// ── Enter to confirm in custom input ─────────────────────────────────────────
+document.getElementById("cl-input").addEventListener("keydown", e => {
+  if (e.key === "Enter") addCustomLine();
+});
+
+// ── Close modal on overlay click ──────────────────────────────────────────────
+elModal.addEventListener("click", e => {
+  if (e.target === elModal) closeModal();
+});
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+// Auto-select Easy on page load
+document.querySelector('[data-level="Easy"]').click();
+
+// ══════════════════════════════════════════════════════════════════════════════
+// 🎮 GAME LAUNCHER
+// ══════════════════════════════════════════════════════════════════════════════
+document.getElementById("btn-games").addEventListener("click", () => {
+  document.getElementById("launcher-overlay").classList.add("open");
+});
+
+function closeLauncher() {
+  document.getElementById("launcher-overlay").classList.remove("open");
+}
+
+function launchGame(name) {
+  closeLauncher();
+  if (name === "train")  startTrainGame();
+  if (name === "police") startPoliceGame();
+  if (name === "kids")   startKidsGame();
+}
+
+function closeGame(name) {
+  document.getElementById("game-" + name + "-overlay").classList.remove("open");
+  // Stop all game loops
+  if (name === "train"  && trainState)  trainState.running = false;
+  if (name === "police" && policeState) policeState.running = false;
+  if (name === "kids"   && kidsState)   kidsState.running  = false;
+  // Re-focus main input
+  elInput.focus();
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// 🚂 GAME 1: TRAIN GAME
+// ══════════════════════════════════════════════════════════════════════════════
+const TRAIN_WORDS = "apple banana cherry dog elephant frog grape hat igloo jacket kite lemon mango nurse orange pear queen rabbit snake tiger umbrella violet whale xray yellow zebra cloud dream fire glass happy island jungle knife lantern mirror night ocean planet quiet river stone tower uniform vase water zone bridge castle diamond engine forest garden house".split(" ");
+
+let trainState = null;
+let trainRaf   = null;
+
+function startTrainGame() {
+  const overlay = document.getElementById("game-train-overlay");
+  overlay.classList.add("open");
+  overlay.focus();
+
+  const canvas = document.getElementById("train-canvas");
+  const ctx    = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  const TRACK_Y  = 300, TRAIN_W = 160, TRAIN_H = 60, WHEEL_R = 14;
+  const MAX_FUEL = 100, SPEED_BASE = 2;
+
+  trainState = {
+    x: -TRAIN_W, fuel: MAX_FUEL, score: 0,
+    word: "", typed: "", running: true,
+    wheelAngle: 0, smoke: [],
+  };
+
+  const elTarget = document.getElementById("train-word-target");
+  const elTyped  = document.getElementById("train-word-typed");
+  const elScore  = document.getElementById("train-score-lbl");
+  const elFuel   = document.getElementById("train-fuel-lbl");
+  const elSpeed  = document.getElementById("train-speed-lbl");
+
+  function pickWord() {
+    trainState.word  = TRAIN_WORDS[Math.floor(Math.random() * TRAIN_WORDS.length)];
+    trainState.typed = "";
+    updateHUD();
+  }
+
+  function updateHUD() {
+    elTarget.textContent = trainState.word;
+    const typed = trainState.typed;
+    const word  = trainState.word;
+    elTyped.textContent = typed;
+    elTyped.style.color = word.startsWith(typed) ? "#4ade80" : "#f87171";
+    const fp = Math.round(trainState.fuel);
+    elScore.textContent = "Score: " + trainState.score;
+    elFuel.textContent  = "Fuel: " + fp + "%";
+    elFuel.style.color  = fp > 40 ? "#4ade80" : fp > 20 ? "#fbbf24" : "#f87171";
+    const spd = SPEED_BASE + Math.floor(trainState.score / 5);
+    elSpeed.textContent = "Speed: " + spd + "x";
+  }
+
+  function drawScene() {
+    ctx.clearRect(0, 0, W, H);
+    // Sky
+    ctx.fillStyle = "#1a0a30"; ctx.fillRect(0, 0, W, H / 2);
+    ctx.fillStyle = "#0a0500"; ctx.fillRect(0, H / 2, W, H);
+    // Stars
+    const rng = seededRand(42);
+    ctx.fillStyle = "white";
+    for (let i = 0; i < 60; i++) {
+      const sx = rng() * W, sy = rng() * (H / 2);
+      ctx.fillRect(sx, sy, 2, 2);
+    }
+    // Ground
+    ctx.fillStyle = "#1a0800"; ctx.fillRect(0, TRACK_Y + WHEEL_R, W, H);
+    // Track sleepers
+    ctx.fillStyle = "#4a2800";
+    for (let sx = 0; sx < W; sx += 40) ctx.fillRect(sx, TRACK_Y + WHEEL_R, 30, 20);
+    // Rails
+    ctx.fillStyle = "#555";
+    ctx.fillRect(0, TRACK_Y + WHEEL_R + 2, W, 4);
+    ctx.fillRect(0, TRACK_Y + WHEEL_R + 14, W, 4);
+    // Fuel bar
+    const bx = 10, by = 10, bw = 180, bh = 14;
+    ctx.fillStyle = "#2a0a00"; ctx.fillRect(bx, by, bw, bh);
+    const fw = bw * trainState.fuel / MAX_FUEL;
+    const fp = trainState.fuel;
+    ctx.fillStyle = fp > 40 ? "#4ade80" : fp > 20 ? "#fbbf24" : "#f87171";
+    ctx.fillRect(bx, by, fw, bh);
+    ctx.fillStyle = "white"; ctx.font = "10px 'Share Tech Mono'";
+    ctx.textAlign = "center";
+    ctx.fillText("FUEL", bx + bw / 2, by + 10);
+    ctx.textAlign = "left";
+    // Draw train
+    drawTrain(Math.round(trainState.x));
+    // Smoke
+    trainState.smoke.forEach(p => {
+      ctx.globalAlpha = Math.max(0, 0.6 - p[2] / 30);
+      ctx.fillStyle = "#999";
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], p[2], 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  function drawTrain(tx) {
+    const ty = TRACK_Y - TRAIN_H;
+    // Body
+    ctx.fillStyle = "#c0392b"; ctx.strokeStyle = "#e74c3c"; ctx.lineWidth = 2;
+    ctx.fillRect(tx, ty, TRAIN_W, TRAIN_H); ctx.strokeRect(tx, ty, TRAIN_W, TRAIN_H);
+    // Cabin
+    ctx.fillStyle = "#2980b9"; ctx.strokeStyle = "#3498db";
+    ctx.fillRect(tx + TRAIN_W - 50, ty - 30, 50, 40); ctx.strokeRect(tx + TRAIN_W - 50, ty - 30, 50, 40);
+    // Chimney
+    ctx.fillStyle = "#333"; ctx.strokeStyle = "#555";
+    ctx.fillRect(tx + 20, ty - 20, 20, 20); ctx.strokeRect(tx + 20, ty - 20, 20, 20);
+    // Windows
+    ctx.fillStyle = "#87ceeb"; ctx.strokeStyle = "#aaa"; ctx.lineWidth = 1;
+    [tx + 50, tx + 90].forEach(wx => {
+      ctx.beginPath(); ctx.ellipse(wx + 12, ty + 22, 12, 12, 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+    });
+    // Wheels + spokes
+    const ang = trainState.wheelAngle * Math.PI / 180;
+    [tx + 20, tx + 65, tx + 105, tx + 140].forEach(wx => {
+      const wy = TRACK_Y;
+      ctx.fillStyle = "#1a1a1a"; ctx.strokeStyle = "#555"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(wx, wy, WHEEL_R, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#888"; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(wx, wy);
+      ctx.lineTo(wx + WHEEL_R * 0.8 * Math.cos(ang), wy + WHEEL_R * 0.8 * Math.sin(ang));
+      ctx.stroke();
+    });
+  }
+
+  function seededRand(seed) {
+    let s = seed;
+    return () => { s = (s * 16807 + 0) % 2147483647; return (s - 1) / 2147483646; };
+  }
+
+  let lastTime = 0;
+  function gameLoop(ts) {
+    if (!trainState.running) return;
+    if (ts - lastTime < 40) { trainRaf = requestAnimationFrame(gameLoop); return; }
+    lastTime = ts;
+    const speed = SPEED_BASE + Math.floor(trainState.score / 5);
+    trainState.x += speed;
+    if (trainState.x > W) trainState.x = -TRAIN_W;
+    trainState.fuel = Math.max(0, trainState.fuel - 0.15);
+    trainState.wheelAngle = (trainState.wheelAngle + speed * 3) % 360;
+    // Smoke
+    const sx = trainState.x + 30, sy = TRACK_Y - TRAIN_H - 20;
+    trainState.smoke.push([sx, sy, 4]);
+    trainState.smoke = trainState.smoke
+      .map(p => [p[0] + (Math.random() * 2 - 1), p[1] - 1.5, p[2] + 0.3])
+      .filter(p => p[2] < 18);
+    drawScene();
+    updateHUD();
+
+    if (trainState.fuel <= 0) {
+      trainState.running = false;
+      drawScene();
+      ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(0, 0, W, H);
+      ctx.font = "bold 28px 'Orbitron'"; ctx.fillStyle = "#f87171";
+      ctx.textAlign = "center";
+      ctx.fillText("🚂 OUT OF FUEL!", W / 2, H / 2 - 20);
+      ctx.font = "16px 'Share Tech Mono'"; ctx.fillStyle = "#fbbf24";
+      ctx.fillText("Final Score: " + trainState.score, W / 2, H / 2 + 20);
+      ctx.font = "12px 'Share Tech Mono'"; ctx.fillStyle = "#6a6a9a";
+      ctx.fillText("Click EXIT GAME to return", W / 2, H / 2 + 52);
+      ctx.textAlign = "left";
+      return;
+    }
+    trainRaf = requestAnimationFrame(gameLoop);
+  }
+
+  function onTrainKey(e) {
+    if (!trainState.running) return;
+    const ch = e.key.length === 1 && /[a-zA-Z]/.test(e.key) ? e.key.toLowerCase() : null;
+    if (!ch) return;
+    const nxt = trainState.typed.length;
+    const expected = trainState.word;
+    if (nxt < expected.length && ch === expected[nxt]) {
+      trainState.typed += ch;
+      trainState.fuel   = Math.min(MAX_FUEL, trainState.fuel + 5);
+      if (trainState.typed === expected) {
+        trainState.score++;
+        pickWord();
+      }
+    } else {
+      trainState.fuel = Math.max(0, trainState.fuel - 8);
+    }
+    updateHUD();
+  }
+
+  overlay.addEventListener("keydown", onTrainKey);
+  overlay._keyHandler = onTrainKey;
+  overlay.setAttribute("tabindex", "0");
+  overlay.focus();
+  pickWord();
+  trainRaf = requestAnimationFrame(gameLoop);
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// 🚔 GAME 2: POLICE vs ENEMY
+// ══════════════════════════════════════════════════════════════════════════════
+const POLICE_WORDS = "arrest badge cuffs chase defend enforce guard hero justice law order patrol protect rescue secure shield siren squad stop suspect ticket unit valor witness zone academy beat code crime detect dispatch duty evidence force handcuff inform investigate join keep liberty monitor night officer pursue quick radio report safety truth uniform vehicle watch".split(" ");
+
+let policeState = null;
+let policeRaf   = null;
+
+function startPoliceGame() {
+  const overlay = document.getElementById("game-police-overlay");
+  overlay.classList.add("open");
+
+  const canvas = document.getElementById("police-canvas");
+  const ctx    = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  const ROAD_Y = H - 60, MID_X = W / 2;
+
+  policeState = {
+    policeX: MID_X - 60, enemyX: MID_X + 60,
+    word: "", typed: "", score: 0, rounds: 0,
+    result: null, running: true,
+  };
+
+  const elTarget = document.getElementById("police-word-target");
+  const elTyped  = document.getElementById("police-word-typed");
+  const elScore  = document.getElementById("police-score-lbl");
+  const elRounds = document.getElementById("police-rounds-lbl");
+
+  function pickWord() {
+    policeState.word  = POLICE_WORDS[Math.floor(Math.random() * POLICE_WORDS.length)];
+    policeState.typed = "";
+    updateHUD();
+  }
+
+  function updateHUD() {
+    elTarget.textContent = policeState.word;
+    elTyped.textContent  = policeState.typed;
+    elTyped.style.color  = policeState.word.startsWith(policeState.typed) ? "#4ade80" : "#f87171";
+    elScore.textContent  = "Score: " + policeState.score;
+    elRounds.textContent = "Rounds: " + policeState.rounds;
+  }
+
+  function seededRand(seed) {
+    let s = seed;
+    return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+  }
+
+  function drawScene() {
+    ctx.clearRect(0, 0, W, H);
+    // Sky
+    ctx.fillStyle = "#001000"; ctx.fillRect(0, 0, W, H);
+    // Stars
+    const rng = seededRand(7);
+    ctx.fillStyle = "white";
+    for (let i = 0; i < 40; i++) {
+      ctx.fillRect(rng() * W, rng() * (H / 2), 2, 2);
+    }
+    // Road
+    ctx.fillStyle = "#1a1a1a"; ctx.fillRect(0, ROAD_Y, W, H - ROAD_Y);
+    // Road markings
+    ctx.fillStyle = "#ffff00";
+    for (let rx = 0; rx < W; rx += 60) ctx.fillRect(rx, ROAD_Y + 20, 40, 6);
+    // Mid divider
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = "#ffff00"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(MID_X, ROAD_Y - 80); ctx.lineTo(MID_X, ROAD_Y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font = "11px 'Share Tech Mono'"; ctx.fillStyle = "#ffff00"; ctx.textAlign = "center";
+    ctx.fillText("── FINISH LINE ──", MID_X, ROAD_Y - 88);
+    ctx.textAlign = "left";
+    // Cars
+    drawPoliceCar(Math.round(policeState.policeX), ROAD_Y - 50);
+    drawEnemyCar(Math.round(policeState.enemyX),   ROAD_Y - 50);
+    // Result overlay
+    if (policeState.result === "police") {
+      ctx.fillStyle = "rgba(0,0,0,0.65)"; ctx.fillRect(0, 0, W, H);
+      ctx.font = "bold 30px 'Orbitron'"; ctx.fillStyle = "#4ade80"; ctx.textAlign = "center";
+      ctx.fillText("🚔 POLICE WINS!", W / 2, H / 2 - 20);
+      ctx.font = "14px 'Share Tech Mono'"; ctx.fillStyle = "#fbbf24";
+      ctx.fillText("Score: " + policeState.score + " words caught!", W / 2, H / 2 + 20);
+      ctx.fillStyle = "#6a6a9a"; ctx.font = "11px 'Share Tech Mono'";
+      ctx.fillText("Click EXIT GAME to return", W / 2, H / 2 + 50);
+      ctx.textAlign = "left";
+    } else if (policeState.result === "enemy") {
+      ctx.fillStyle = "rgba(0,0,0,0.65)"; ctx.fillRect(0, 0, W, H);
+      ctx.font = "bold 30px 'Orbitron'"; ctx.fillStyle = "#f87171"; ctx.textAlign = "center";
+      ctx.fillText("💀 ENEMY WINS!", W / 2, H / 2 - 20);
+      ctx.font = "14px 'Share Tech Mono'"; ctx.fillStyle = "#fbbf24";
+      ctx.fillText("You let the enemy through!", W / 2, H / 2 + 20);
+      ctx.fillStyle = "#6a6a9a"; ctx.font = "11px 'Share Tech Mono'";
+      ctx.fillText("Click EXIT GAME to return", W / 2, H / 2 + 50);
+      ctx.textAlign = "left";
+    }
+  }
+
+  function drawPoliceCar(x, y) {
+    // Body
+    ctx.fillStyle = "#1565c0"; ctx.strokeStyle = "#42a5f5"; ctx.lineWidth = 2;
+    ctx.fillRect(x, y, 80, 35); ctx.strokeRect(x, y, 80, 35);
+    // Roof
+    ctx.fillStyle = "#0d47a1"; ctx.fillRect(x + 15, y - 18, 50, 18); ctx.strokeRect(x + 15, y - 18, 50, 18);
+    // Sirens
+    ctx.fillStyle = "#f44336"; ctx.fillRect(x + 25, y - 26, 10, 8);
+    ctx.fillStyle = "#2196f3"; ctx.fillRect(x + 45, y - 26, 10, 8);
+    // Windows
+    ctx.fillStyle = "#bbdefb";
+    ctx.fillRect(x + 18, y - 15, 22, 13); ctx.fillRect(x + 42, y - 15, 20, 13);
+    // Wheels
+    [x + 12, x + 58].forEach(wx => {
+      ctx.fillStyle = "#111"; ctx.strokeStyle = "#444"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(wx, y + 35, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    });
+    ctx.font = "9px 'Share Tech Mono'"; ctx.fillStyle = "white"; ctx.textAlign = "center";
+    ctx.fillText("POLICE", x + 40, y + 22); ctx.textAlign = "left";
+  }
+
+  function drawEnemyCar(x, y) {
+    ctx.fillStyle = "#b71c1c"; ctx.strokeStyle = "#ef5350"; ctx.lineWidth = 2;
+    ctx.fillRect(x, y, 80, 35); ctx.strokeRect(x, y, 80, 35);
+    ctx.fillStyle = "#7f0000"; ctx.fillRect(x + 15, y - 18, 50, 18); ctx.strokeRect(x + 15, y - 18, 50, 18);
+    ctx.fillStyle = "#ff6f00"; ctx.fillRect(x + 25, y - 26, 30, 8);
+    ctx.fillStyle = "#ffcdd2";
+    ctx.fillRect(x + 18, y - 15, 20, 13); ctx.fillRect(x + 42, y - 15, 20, 13);
+    [x + 12, x + 58].forEach(wx => {
+      ctx.fillStyle = "#111"; ctx.strokeStyle = "#444"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(wx, y + 35, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    });
+    ctx.font = "9px 'Share Tech Mono'"; ctx.fillStyle = "white"; ctx.textAlign = "center";
+    ctx.fillText("ENEMY", x + 40, y + 22); ctx.textAlign = "left";
+  }
+
+  let lastTime2 = 0;
+  function policeLoop(ts) {
+    if (!policeState.running && !policeState.result) return;
+    if (ts - lastTime2 < 50) { policeRaf = requestAnimationFrame(policeLoop); return; }
+    lastTime2 = ts;
+    drawScene();
+    if (!policeState.result) policeRaf = requestAnimationFrame(policeLoop);
+  }
+
+  function onPoliceKey(e) {
+    if (!policeState.running || policeState.result) return;
+    const ch = e.key.length === 1 && /[a-zA-Z]/.test(e.key) ? e.key.toLowerCase() : null;
+    if (!ch) return;
+    const nxt  = policeState.typed.length;
+    const word = policeState.word;
+    if (nxt < word.length && ch === word[nxt]) {
+      policeState.typed += ch;
+      if (policeState.typed === word) {
+        policeState.score++;
+        policeState.rounds++;
+        policeState.policeX += 30;
+        policeState.enemyX  -= 10;
+        if (policeState.policeX >= policeState.enemyX - 80) {
+          policeState.result  = "police";
+          policeState.running = false;
+          drawScene(); return;
+        }
+        pickWord();
+      }
+    } else {
+      policeState.rounds++;
+      policeState.enemyX  -= 30;
+      policeState.policeX -= 10;
+      policeState.typed = "";
+      if (policeState.enemyX <= 80) {
+        policeState.result  = "enemy";
+        policeState.running = false;
+        drawScene(); return;
+      }
+      pickWord();
+    }
+    updateHUD();
+    drawScene();
+  }
+
+  overlay.addEventListener("keydown", onPoliceKey);
+  overlay._keyHandler = onPoliceKey;
+  overlay.setAttribute("tabindex", "0");
+  overlay.focus();
+  pickWord();
+  drawScene();
+  policeRaf = requestAnimationFrame(policeLoop);
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// 🔤 GAME 3: KIDS TYPING
+// ══════════════════════════════════════════════════════════════════════════════
+const KIDS_WORDS = [
+  ["CAT","🐱"],["DOG","🐶"],["SUN","☀️"],["BEE","🐝"],["COW","🐄"],
+  ["HEN","🐔"],["FLY","🦋"],["ANT","🐜"],["OWL","🦉"],["FOX","🦊"],
+  ["PIG","🐷"],["RAM","🐏"],["APE","🦧"],["JAY","🐦"],["EEL","🐍"],
+  ["STAR","⭐"],["MOON","🌙"],["TREE","🌳"],["FISH","🐟"],["FROG","🐸"],
+  ["DUCK","🦆"],["BEAR","🐻"],["LION","🦁"],["BIRD","🐦"],["CAKE","🎂"],
+  ["BALL","⚽"],["BOOK","📚"],["RAIN","🌧️"],["SNOW","❄️"],["FIRE","🔥"],
+];
+const LETTER_COLORS = ["#ff6b6b","#ffd93d","#6bcb77","#4d96ff","#c77dff","#ff9f43","#00e5ff","#f8edeb","#fb923c","#4ade80"];
+
+let kidsState = null;
+let kidsRaf   = null;
+
+function startKidsGame() {
+  const overlay = document.getElementById("game-kids-overlay");
+  overlay.classList.add("open");
+
+  const canvas = document.getElementById("kids-canvas");
+  const ctx    = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+
+  kidsState = {
+    word: "", emoji: "", typed: 0, score: 0,
+    celebration: false, running: true,
+    stars: [],
+  };
+
+  function pickWord() {
+    const [w, e] = KIDS_WORDS[Math.floor(Math.random() * KIDS_WORDS.length)];
+    kidsState.word  = w;
+    kidsState.emoji = e;
+    kidsState.typed = 0;
+    kidsState.celebration = false;
+    kidsState.stars = [];
+    drawScene();
+  }
+
+  function seededRand(seed) {
+    let s = seed;
+    return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+  }
+
+  function drawScene() {
+    ctx.clearRect(0, 0, W, H);
+    // Background
+    ctx.fillStyle = "#0a0020"; ctx.fillRect(0, 0, W, H);
+    // BG stars
+    const rng = seededRand(99);
+    ctx.fillStyle = "white";
+    for (let i = 0; i < 50; i++) {
+      const sx = rng() * W, sy = rng() * (H / 3);
+      ctx.fillRect(sx, sy, 2, 2);
+    }
+    // Score
+    ctx.font = "bold 16px 'Orbitron'"; ctx.fillStyle = "#fbbf24"; ctx.textAlign = "left";
+    ctx.fillText("⭐ " + kidsState.score, 16, 32);
+    // Title
+    ctx.font = "bold 16px 'Orbitron'"; ctx.fillStyle = "#c084fc"; ctx.textAlign = "center";
+    ctx.fillText("🔤 KIDS TYPING 🔤", W / 2, 34);
+
+    // Emoji
+    ctx.font = "80px serif"; ctx.textAlign = "center";
+    ctx.fillText(kidsState.emoji, W / 2, 140);
+
+    // Letters
+    const word = kidsState.word;
+    const letterSpacing = 60;
+    const totalW = word.length * letterSpacing;
+    const startX = W / 2 - totalW / 2 + letterSpacing / 2;
+
+    for (let i = 0; i < word.length; i++) {
+      const lx = startX + i * letterSpacing;
+      const color = LETTER_COLORS[i % LETTER_COLORS.length];
+
+      if (i < kidsState.typed) {
+        // Typed correctly — filled box
+        ctx.fillStyle = color;
+        ctx.fillRect(lx - 26, 210, 52, 60);
+        ctx.strokeStyle = "white"; ctx.lineWidth = 2;
+        ctx.strokeRect(lx - 26, 210, 52, 60);
+        ctx.font = "bold 36px 'Orbitron'"; ctx.fillStyle = "white"; ctx.textAlign = "center";
+        ctx.fillText(word[i], lx, 252);
+      } else if (i === kidsState.typed && !kidsState.celebration) {
+        // Current — blinking highlight box
+        ctx.fillStyle = "#333";
+        ctx.fillRect(lx - 26, 210, 52, 60);
+        ctx.strokeStyle = color; ctx.lineWidth = 3;
+        ctx.strokeRect(lx - 26, 210, 52, 60);
+        ctx.font = "bold 36px 'Orbitron'"; ctx.fillStyle = color; ctx.textAlign = "center";
+        ctx.fillText(word[i], lx, 252);
+        // Arrow
+        ctx.font = "14px 'Share Tech Mono'"; ctx.fillStyle = color;
+        ctx.fillText("▼", lx, 285);
+      } else {
+        // Not yet — grey box
+        ctx.fillStyle = "#111";
+        ctx.fillRect(lx - 26, 210, 52, 60);
+        ctx.strokeStyle = "#444"; ctx.lineWidth = 2;
+        ctx.strokeRect(lx - 26, 210, 52, 60);
+        ctx.font = "bold 36px 'Orbitron'"; ctx.fillStyle = "#444"; ctx.textAlign = "center";
+        ctx.fillText("?", lx, 252);
+      }
+    }
+
+    // Prompt / celebration
+    ctx.textAlign = "center";
+    if (!kidsState.celebration) {
+      const nextCh = kidsState.typed < word.length ? word[kidsState.typed] : "";
+      ctx.font = "bold 15px 'Orbitron'"; ctx.fillStyle = "#fbbf24";
+      ctx.fillText("Press  [" + nextCh + "]", W / 2, 315);
+      ctx.font = "11px 'Share Tech Mono'"; ctx.fillStyle = "#6a6aaa";
+      ctx.fillText("Type the highlighted letter!", W / 2, 338);
+    } else {
+      ctx.font = "bold 15px 'Orbitron'"; ctx.fillStyle = "#4ade80";
+      ctx.fillText("🎉 CORRECT! WELL DONE! 🎉", W / 2, 315);
+      ctx.font = "11px 'Share Tech Mono'"; ctx.fillStyle = "#fbbf24";
+      ctx.fillText("Press SPACE for next word →", W / 2, 338);
+      // Star burst
+      kidsState.stars.forEach(s => {
+        ctx.font = "16px serif"; ctx.fillStyle = LETTER_COLORS[Math.floor(Math.random() * LETTER_COLORS.length)];
+        ctx.fillText("⭐", s[0], s[1]);
+      });
+    }
+    // Bottom hint
+    ctx.font = "10px 'Share Tech Mono'"; ctx.fillStyle = "#3a3a7a";
+    ctx.fillText("Keyboard: just press the correct letter key!", W / 2, H - 14);
+    ctx.textAlign = "left";
+  }
+
+  let lastTime3 = 0;
+  function kidsLoop(ts) {
+    if (!kidsState.running) return;
+    if (ts - lastTime3 < 50) { kidsRaf = requestAnimationFrame(kidsLoop); return; }
+    lastTime3 = ts;
+    if (kidsState.celebration) {
+      kidsState.stars = kidsState.stars.map(s => [s[0] + (Math.random() * 2 - 1) * 4, s[1] - 2, s[2]]);
+      drawScene();
+    }
+    kidsRaf = requestAnimationFrame(kidsLoop);
+  }
+
+  function onKidsKey(e) {
+    if (!kidsState.running) return;
+    const ch = e.key.length === 1 ? e.key.toUpperCase() : null;
+    if (kidsState.celebration) {
+      if (e.key === " " || e.key === "Space") { pickWord(); }
+      return;
+    }
+    if (!ch || !/[A-Z]/.test(ch)) return;
+    const word = kidsState.word;
+    const nxt  = kidsState.typed;
+    if (nxt < word.length && ch === word[nxt]) {
+      kidsState.typed++;
+      if (kidsState.typed === word.length) {
+        kidsState.score++;
+        kidsState.celebration = true;
+        // Spawn stars
+        kidsState.stars = Array.from({ length: 20 }, () => [
+          W / 2 + (Math.random() * 120 - 60),
+          H / 2,
+          Math.random() * 4 + 2,
+        ]);
+      }
+    }
+    drawScene();
+  }
+
+  overlay.addEventListener("keydown", onKidsKey);
+  overlay._keyHandler = onKidsKey;
+  overlay.setAttribute("tabindex", "0");
+  overlay.focus();
+  pickWord();
+  kidsRaf = requestAnimationFrame(kidsLoop);
+}
+</script>
+</body>
+</html>
